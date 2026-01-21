@@ -129,21 +129,31 @@ services:
       - ASPNETCORE_ENVIRONMENT=Development
       - ASPNETCORE_URLS=http://+:5004
       - Redis__Connection=redis:6379
+      - Services__Catalog=http://catalog-service:5002
       - RabbitMQ__Host=rabbitmq
       - RabbitMQ__Username=${RABBITMQ_USER:-guest}
       - RabbitMQ__Password=${RABBITMQ_PASSWORD:-guest}
     labels:
       - "traefik.enable=true"
+      # Public route for health check only
+      - "traefik.http.routers.cart-health.rule=PathPrefix(`/api/cart`) && Path(`/api/cart/health`)"
+      - "traefik.http.routers.cart-health.entrypoints=web"
+      - "traefik.http.routers.cart-health.priority=110"
+      - "traefik.http.routers.cart-health.middlewares=cart-strip"
+      # Protected routes (all cart operations require auth)
       - "traefik.http.routers.cart.rule=PathPrefix(`/api/cart`)"
       - "traefik.http.routers.cart.entrypoints=web"
+      - "traefik.http.routers.cart.priority=100"
+      - "traefik.http.routers.cart.middlewares=auth-forward,cart-strip"
+      # Service config
       - "traefik.http.services.cart.loadbalancer.server.port=5004"
       - "traefik.http.middlewares.cart-strip.stripprefix.prefixes=/api/cart"
-      - "traefik.http.routers.cart.middlewares=cart-strip"
     networks:
       - ecom-network
     depends_on:
       - redis
       - rabbitmq
+      - catalog-service
 
   order-service:
     build:

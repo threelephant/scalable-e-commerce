@@ -122,5 +122,32 @@ public static class ProductEndpoints
         })
         .WithName("GetProductById")
         .WithDescription("Get a single product by ID");
+
+        // GET /products/sku/{sku} - Get product by SKU
+        group.MapGet("/sku/{sku}", async (string sku, CatalogDbContext db) =>
+        {
+            var product = await db.Products
+                .Include(p => p.Category)
+                .Where(p => p.Sku == sku && p.Active)
+                .Select(p => new ProductDto(
+                    p.Id,
+                    p.Sku,
+                    p.Name,
+                    p.Description,
+                    p.Price,
+                    p.Currency,
+                    p.CategoryId,
+                    p.Category != null ? p.Category.Name : null,
+                    p.ImageUrl,
+                    p.CreatedAt
+                ))
+                .FirstOrDefaultAsync();
+
+            return product is null
+                ? Results.NotFound(new { error = $"Product with SKU '{sku}' not found" })
+                : Results.Ok(product);
+        })
+        .WithName("GetProductBySku")
+        .WithDescription("Get a single product by SKU");
     }
 }
