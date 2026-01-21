@@ -164,21 +164,33 @@ services:
       - ASPNETCORE_ENVIRONMENT=Development
       - ASPNETCORE_URLS=http://+:5005
       - ConnectionStrings__DefaultConnection=Host=order-db;Database=orderdb;Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres}
+      - Services__Cart=http://cart-service:5004
+      - Services__Payment=http://payment-service:5006
       - RabbitMQ__Host=rabbitmq
       - RabbitMQ__Username=${RABBITMQ_USER:-guest}
       - RabbitMQ__Password=${RABBITMQ_PASSWORD:-guest}
     labels:
       - "traefik.enable=true"
+      # Public route for health check only
+      - "traefik.http.routers.order-health.rule=PathPrefix(`/api/orders`) && Path(`/api/orders/health`)"
+      - "traefik.http.routers.order-health.entrypoints=web"
+      - "traefik.http.routers.order-health.priority=110"
+      - "traefik.http.routers.order-health.middlewares=order-strip"
+      # Protected routes (all order operations require auth)
       - "traefik.http.routers.order.rule=PathPrefix(`/api/orders`)"
       - "traefik.http.routers.order.entrypoints=web"
+      - "traefik.http.routers.order.priority=100"
+      - "traefik.http.routers.order.middlewares=auth-forward,order-strip"
+      # Service config
       - "traefik.http.services.order.loadbalancer.server.port=5005"
       - "traefik.http.middlewares.order-strip.stripprefix.prefixes=/api/orders"
-      - "traefik.http.routers.order.middlewares=order-strip"
     networks:
       - ecom-network
     depends_on:
       - order-db
       - rabbitmq
+      - cart-service
+      - payment-service
 
   payment-service:
     build:

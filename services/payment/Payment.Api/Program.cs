@@ -1,9 +1,30 @@
+using Microsoft.EntityFrameworkCore;
+using Payment.Api.Data;
+using Payment.Api.Endpoints;
+using Payment.Api.Services;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container
 builder.Services.AddEndpointsApiExplorer();
 
+// Configure database
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? "Host=localhost;Database=paymentdb;Username=postgres;Password=postgres";
+builder.Services.AddDbContext<PaymentDbContext>(options =>
+    options.UseNpgsql(connectionString));
+
+// Add Payment Service
+builder.Services.AddScoped<IPaymentService, PaymentService>();
+
 var app = builder.Build();
+
+// Ensure database is created
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
+    await db.Database.EnsureCreatedAsync();
+}
 
 // Health check endpoint
 app.MapGet("/health", () => new
@@ -20,16 +41,19 @@ app.MapGet("/health", () => new
 app.MapGet("/", () => new
 {
     service = "Payment Service",
-    phase = "Phase 0 - Skeleton",
+    phase = "Phase 3 - Orders (Stub)",
     endpoints = new[]
     {
         "GET /health - Health check",
-        "GET / - Service info",
-        "POST /authorize - Authorize payment (Phase 4)",
-        "POST /webhook/{provider} - Payment webhook (Phase 4)"
+        "POST /authorize - Authorize payment (stub)",
+        "GET /{id} - Get payment by ID",
+        "GET /order/{orderId} - Get payment by order ID"
     }
 })
 .WithName("ServiceInfo")
 .WithTags("Info");
+
+// Map payment endpoints
+app.MapPaymentEndpoints();
 
 app.Run();

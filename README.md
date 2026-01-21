@@ -153,8 +153,8 @@ docker compose down -v
 ## Phase Roadmap
 
 - [x] **Phase 0**: Skeleton (repo structure, gateway, health endpoints)
-- [ ] **Phase 1**: Read-only shopping (Catalog, User auth)
-- [ ] **Phase 2**: Cart functionality (Redis-based cart)
+- [x] **Phase 1**: Read-only shopping (Catalog, User auth)
+- [x] **Phase 2**: Cart functionality (Redis-based cart)
 - [ ] **Phase 3**: Orders (sync checkout)
 - [ ] **Phase 4**: Event-driven checkout saga
 - [ ] **Phase 5**: Production hardening
