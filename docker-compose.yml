@@ -39,13 +39,29 @@ services:
       - RabbitMQ__Host=rabbitmq
       - RabbitMQ__Username=${RABBITMQ_USER:-guest}
       - RabbitMQ__Password=${RABBITMQ_PASSWORD:-guest}
+      - JWT_SECRET=${JWT_SECRET:-your-super-secret-jwt-key-minimum-32-characters-long}
+      - JWT_ISSUER=${JWT_ISSUER:-ecom-platform}
+      - JWT_AUDIENCE=${JWT_AUDIENCE:-ecom-clients}
+      - JWT_ACCESS_EXPIRY_MINUTES=${JWT_ACCESS_EXPIRY_MINUTES:-15}
+      - JWT_REFRESH_EXPIRY_DAYS=${JWT_REFRESH_EXPIRY_DAYS:-7}
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.user.rule=PathPrefix(`/api/users`)"
-      - "traefik.http.routers.user.entrypoints=web"
+      # Public routes (no auth) - register, login, refresh, health, verify
+      - "traefik.http.routers.user-public.rule=PathPrefix(`/api/users`) && (Path(`/api/users/register`) || Path(`/api/users/login`) || Path(`/api/users/refresh`) || Path(`/api/users/health`) || Path(`/api/users/`) || Path(`/api/users/verify`))"
+      - "traefik.http.routers.user-public.entrypoints=web"
+      - "traefik.http.routers.user-public.priority=100"
+      - "traefik.http.routers.user-public.middlewares=user-strip"
+      # Protected routes (with auth) - /me endpoint only
+      - "traefik.http.routers.user-protected.rule=Path(`/api/users/me`) || PathPrefix(`/api/users/me/`)"
+      - "traefik.http.routers.user-protected.entrypoints=web"
+      - "traefik.http.routers.user-protected.priority=110"
+      - "traefik.http.routers.user-protected.middlewares=auth-forward,user-strip"
+      # Service config
       - "traefik.http.services.user.loadbalancer.server.port=5001"
       - "traefik.http.middlewares.user-strip.stripprefix.prefixes=/api/users"
-      - "traefik.http.routers.user.middlewares=user-strip"
+      # ForwardAuth middleware
+      - "traefik.http.middlewares.auth-forward.forwardauth.address=http://user-service:5001/verify"
+      - "traefik.http.middlewares.auth-forward.forwardauth.authResponseHeaders=X-User-Id,X-User-Email"
     networks:
       - ecom-network
     depends_on:
@@ -66,11 +82,13 @@ services:
       - RabbitMQ__Password=${RABBITMQ_PASSWORD:-guest}
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.catalog.rule=PathPrefix(`/api/products`)"
+      # Products and Categories routes (no prefix strip - service handles full paths)
+      - "traefik.http.routers.catalog.rule=PathPrefix(`/api/products`) || PathPrefix(`/api/categories`)"
       - "traefik.http.routers.catalog.entrypoints=web"
-      - "traefik.http.services.catalog.loadbalancer.server.port=5002"
-      - "traefik.http.middlewares.catalog-strip.stripprefix.prefixes=/api/products"
       - "traefik.http.routers.catalog.middlewares=catalog-strip"
+      # Service config
+      - "traefik.http.services.catalog.loadbalancer.server.port=5002"
+      - "traefik.http.middlewares.catalog-strip.stripprefix.prefixes=/api"
     networks:
       - ecom-network
     depends_on:
